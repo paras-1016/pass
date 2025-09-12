@@ -30,7 +30,7 @@
       <div class="count" id="countdown"></div>
     </div>
 
-    <!-- Passkey area (hidden until unlock time) -->
+    <!-- Passkey area -->
     <div id="passArea" style="display:none">
       <p class="hint">Enter the secret passkey you will receive from Paras:</p>
       <input id="passInput" type="password" placeholder="Enter passkey" />
@@ -38,24 +38,15 @@
       <div id="error" class="error"></div>
       <div class="hint">If audio doesn't start automatically, tap the play button inside the video.</div>
     </div>
-    <!-- Scratch card container (initially hidden) -->
-    <div id="scratchContainer" style="margin-top: 12px; max-width: 320px; margin-left:auto; margin-right:auto; display:none; position: relative;">
-      <canvas id="scratchCanvas" width="320" height="80" style="border-radius:10px; background:#999; display:block; cursor: pointer;"></canvas>
-      <div id="passkeyReveal" style="position:absolute; top:0; left:0; width:320px; height:80px; 
-           display:flex; align-items:center; justify-content:center; color:#fff; font-weight:bold; font-size:22px; user-select:none; pointer-events:none;">
-        Scratch to reveal passkey
-      </div>
-    </div>
 
     <!-- Video container (revealed on correct passkey) -->
     <div id="videoWrap" class="videoWrap">
-      <!-- Embedded Google Drive preview (replace FILE_ID in script) -->
       <iframe id="gdvid" src="" allow="autoplay; encrypted-media" allowfullscreen></iframe>
     </div>
 
     <p class="hint">Note: Unlock uses the phone's local time. Make sure device clock & timezone are correct.</p>
 
-    <!-- Terms & Conditions (inside .card) -->
+    <!-- Terms & Conditions -->
     <div style="margin-top:18px; font-size:13px; color:#9fb0c8; text-align:left; max-width:100%; padding:0 10px;">
       <h3 style="color:#ff9fb0; font-size:16px; text-align:center;">📜 Terms & Conditions</h3>
       <ul style="padding-left: 20px; line-height:1.6; list-style-type: disc;">
@@ -69,7 +60,7 @@
 
 <script>
 /* ===== CONFIG - change these ===== */
-const UNLOCK_HOUR = 22;            // 24-hour format (22 = 10 PM). change if needed.
+const UNLOCK_HOUR = 0;            // 24-hour format (22 = 10 PM). change if needed.
 const CORRECT_PASSKEY = "1016";  // replace with your secret passkey
 const DRIVE_FILE_ID = "1NQruTooAZxUV2_iM0gyOPXECPj_Wd_E7"; // put your Google Drive file id here
 /* ================================= */
@@ -83,10 +74,6 @@ const passInput = document.getElementById('passInput');
 const errorEl = document.getElementById('error');
 const videoWrap = document.getElementById('videoWrap');
 const gdif = document.getElementById('gdvid');
-const scratchContainer = document.getElementById('scratchContainer');
-const passkeyReveal = document.getElementById('passkeyReveal');
-
-let passkeyRevealed = false; // flag to keep passkey input visible after reveal
 
 function formatTwo(n){ return n<10 ? '0'+n : n; }
 
@@ -95,23 +82,10 @@ function checkTime(){
   let unlockTime = new Date(now);
   unlockTime.setHours(UNLOCK_HOUR,0,0,0);
 
-  // If unlock time is today but earlier than current time, or passed midnight logic
-  if (now.getHours() < UNLOCK_HOUR) {
-    // Unlock hour is later today
-  } else if (now.getHours() >= UNLOCK_HOUR) {
-    // If current time is after unlock hour, we are unlocked today
-  }
-
   if(now >= unlockTime){
-    statusText.innerText = "⏳ Time reached — Scratch to reveal passkey!";
+    statusText.innerText = "⏳ Time reached — Enter passkey below!";
     countdownEl.innerText = "";
-
-    scratchContainer.style.display = 'block';
-    locked.style.display = 'block';
-
-    if (!passkeyRevealed) {
-      passArea.style.display = 'none';
-    }
+    passArea.style.display = 'block';
   } else {
     const diff = unlockTime - now;
     const h = Math.floor(diff / 3600000);
@@ -119,8 +93,6 @@ function checkTime(){
     const s = Math.floor((diff % 60000) / 1000);
     countdownEl.innerText = `Opens in ${formatTwo(h)}h ${formatTwo(m)}m ${formatTwo(s)}s`;
     statusText.innerText = "🔒 Surprise locked — come back at " + formatTwo(UNLOCK_HOUR) + ":00";
-
-    scratchContainer.style.display = 'none';
     passArea.style.display = 'none';
     videoWrap.style.display = 'none';
   }
@@ -139,116 +111,16 @@ unlockBtn.addEventListener('click', function(){
     return; 
   }
   if(val === CORRECT_PASSKEY){
-    // show video iframe
     const embed = `https://drive.google.com/file/d/${DRIVE_FILE_ID}/preview?autoplay=1`;
     gdif.src = embed;
     videoWrap.style.display = 'block';
-    // hide lock/pass and scratch container
     locked.style.display = 'none';
     passArea.style.display = 'none';
-    scratchContainer.style.display = 'none';
-    // scroll to video on small screens
     setTimeout(()=> { window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}); }, 450);
   } else {
     errorEl.innerText = "❌ Wrong passkey — try again.";
   }
 });
-
-const canvas = document.getElementById('scratchCanvas');
-const ctx = canvas.getContext('2d');
-const passkeyText = CORRECT_PASSKEY; // Your passkey
-
-let isDrawing = false;
-let lastPoint = null;
-const threshold = 0.6; // 60% scratch threshold
-
-// Fill canvas with gray
-ctx.fillStyle = '#999';
-ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-// Add text on canvas too
-ctx.fillStyle = '#bbb';
-ctx.font = '20px Arial';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'middle';
-ctx.fillText('Scratch here', canvas.width / 2, canvas.height / 2);
-
-function getMousePos(e) {
-  const rect = canvas.getBoundingClientRect();
-  if(e.touches) {
-    return {
-      x: e.touches[0].clientX - rect.left,
-      y: e.touches[0].clientY - rect.top
-    };
-  }
-  return {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top
-  };
-}
-
-function scratchLine(from, to) {
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.lineWidth = 25;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(from.x, from.y);
-  ctx.lineTo(to.x, to.y);
-  ctx.stroke();
-  ctx.closePath();
-  ctx.globalCompositeOperation = 'source-over';
-}
-
-function checkScratchPercent() {
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  let transparentPixels = 0;
-  for(let i = 3; i < imageData.data.length; i += 4){
-    if(imageData.data[i] === 0) transparentPixels++;
-  }
-  const totalPixels = canvas.width * canvas.height;
-  const scratched = transparentPixels / totalPixels;
-  return scratched > threshold;
-}
-
-canvas.addEventListener('mousedown', e => {
-  isDrawing = true;
-  lastPoint = getMousePos(e);
-});
-
-canvas.addEventListener('touchstart', e => {
-  e.preventDefault();
-  isDrawing = true;
-  lastPoint = getMousePos(e);
-});
-
-canvas.addEventListener('mousemove', e => {
-  if(!isDrawing) return;
-  const currentPoint = getMousePos(e);
-  scratchLine(lastPoint, currentPoint);
-  lastPoint = currentPoint;
-  if(checkScratchPercent()) revealPasskey();
-});
-
-canvas.addEventListener('touchmove', e => {
-  e.preventDefault();
-  if(!isDrawing) return;
-  const currentPoint = getMousePos(e);
-  scratchLine(lastPoint, currentPoint);
-  lastPoint = currentPoint;
-  if(checkScratchPercent()) revealPasskey();
-});
-
-canvas.addEventListener('mouseup', () => { isDrawing = false; });
-canvas.addEventListener('touchend', () => { isDrawing = false; });
-
-function revealPasskey(){
-  passkeyReveal.innerText = `Passkey: ${passkeyText}`;
-  canvas.style.pointerEvents = 'none';
-  passArea.style.display = 'block';
-  passkeyRevealed = true;
-}
 </script>
 </body>
 </html>
-
-
